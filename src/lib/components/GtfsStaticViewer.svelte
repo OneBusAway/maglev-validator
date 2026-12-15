@@ -461,29 +461,11 @@
 				throw new Error(result.error || 'Failed to process GTFS file');
 			}
 
-			gtfsState.gtfsFiles = result.files.map(
-				(f: { id: number; filename: string; rowCount: number }) => ({
-					id: f.id,
-					name: f.filename,
-					columns: [],
-					rowCount: f.rowCount
-				})
-			);
-
-			gtfsState.gtfsFiles.sort((a, b) => {
-				const aRequired = GTFS_FILES[a.name]?.required ?? false;
-				const bRequired = GTFS_FILES[b.name]?.required ?? false;
-				if (aRequired !== bRequired) return bRequired ? 1 : -1;
-				return a.name.localeCompare(b.name);
-			});
+			await loadFeedFiles(result.feedId);
 
 			gtfsState.uploadProgressPercent = 100;
 			gtfsState.uploadProgress = 'Complete!';
 			await yieldToUI();
-
-			if (gtfsState.gtfsFiles.length > 0) {
-				await selectFile(gtfsState.gtfsFiles[0]);
-			}
 
 			gtfsState.uploadProgress = '';
 			gtfsState.uploadProgressPercent = 0;
@@ -560,29 +542,11 @@
 				throw new Error(result.error || 'Failed to fetch GTFS file');
 			}
 
-			gtfsState.gtfsFiles = result.files.map(
-				(f: { id: number; filename: string; rowCount: number }) => ({
-					id: f.id,
-					name: f.filename,
-					columns: [],
-					rowCount: f.rowCount
-				})
-			);
-
-			gtfsState.gtfsFiles.sort((a, b) => {
-				const aRequired = GTFS_FILES[a.name]?.required ?? false;
-				const bRequired = GTFS_FILES[b.name]?.required ?? false;
-				if (aRequired !== bRequired) return bRequired ? 1 : -1;
-				return a.name.localeCompare(b.name);
-			});
+			await loadFeedFiles(result.feedId);
 
 			gtfsState.uploadProgressPercent = 100;
 			gtfsState.uploadProgress = 'Complete!';
 			saveUrl(gtfsState.feedUrl);
-
-			if (gtfsState.gtfsFiles.length > 0) {
-				await selectFile(gtfsState.gtfsFiles[0]);
-			}
 
 			gtfsState.uploadProgress = '';
 			gtfsState.uploadProgressPercent = 0;

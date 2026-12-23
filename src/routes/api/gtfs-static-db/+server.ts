@@ -21,49 +21,59 @@ function parseCSV(content: string): { columns: string[]; data: Record<string, st
 		content = content.slice(1);
 	}
 
-	const lines = content.split(/\r?\n/).filter((line) => line.trim());
-	if (lines.length === 0) return { columns: [], data: [] };
-
-	// Parse header
-	const headerLine = lines[0];
-	const columns: string[] = [];
-	let current = '';
+	// GTFS is RFC 4180 CSV: a quoted field may contain commas, newlines and
+	// doubled quotes (""), so records are split on newlines only outside quotes.
+	const records: string[][] = [];
+	let record: string[] = [];
+	let field = '';
 	let inQuotes = false;
 
-	for (let i = 0; i < headerLine.length; i++) {
-		const char = headerLine[i];
+	for (let i = 0; i < content.length; i++) {
+		const char = content[i];
+
+		if (inQuotes) {
+			if (char === '"') {
+				if (content[i + 1] === '"') {
+					field += '"';
+					i++;
+				} else {
+					inQuotes = false;
+				}
+			} else {
+				field += char;
+			}
+			continue;
+		}
+
 		if (char === '"') {
-			inQuotes = !inQuotes;
-		} else if (char === ',' && !inQuotes) {
-			columns.push(current.trim());
-			current = '';
+			inQuotes = true;
+		} else if (char === ',') {
+			record.push(field);
+			field = '';
+		} else if (char === '\r' || char === '\n') {
+			record.push(field);
+			field = '';
+			records.push(record);
+			record = [];
+			if (char === '\r' && content[i + 1] === '\n') {
+				i++;
+			}
 		} else {
-			current += char;
+			field += char;
 		}
 	}
-	columns.push(current.trim());
+	if (field !== '' || record.length > 0) {
+		record.push(field);
+		records.push(record);
+	}
 
-	// Parse data rows
+	const nonEmpty = records.filter((values) => values.some((value) => value.trim() !== ''));
+	if (nonEmpty.length === 0) return { columns: [], data: [] };
+
+	const columns = nonEmpty[0].map((column) => column.trim());
+
 	const data: Record<string, string>[] = [];
-	for (let rowIndex = 1; rowIndex < lines.length; rowIndex++) {
-		const line = lines[rowIndex];
-		const values: string[] = [];
-		current = '';
-		inQuotes = false;
-
-		for (let i = 0; i < line.length; i++) {
-			const char = line[i];
-			if (char === '"') {
-				inQuotes = !inQuotes;
-			} else if (char === ',' && !inQuotes) {
-				values.push(current);
-				current = '';
-			} else {
-				current += char;
-			}
-		}
-		values.push(current);
-
+	for (const values of nonEmpty.slice(1)) {
 		const row: Record<string, string> = {};
 		columns.forEach((col, i) => {
 			row[col] = values[i] ?? '';
